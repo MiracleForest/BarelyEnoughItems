@@ -1,14 +1,14 @@
 # AGENTS.md
 
 BEI (Barely Enough Items) is an item list and recipe viewer for Minecraft Bedrock,
-built as a **client** mod on LeviLamina, with xmake and clang-cl on Windows x64.
+built as a **client** mod with an optional 26.60 BDS companion on LeviLamina, with xmake and clang-cl on Windows x64.
 
 One source tree supports several LeviLamina lines, one build each. A line is a lip variant of the
 same name, and `--levilamina` picks the one being built:
 
 | Line | Minecraft | Variant | Built against | Lock file |
 | --- | --- | --- | --- | --- |
-| 26.60.x | 1.26.60 | `26_60`, and the default | `--levilamina=26.60.5` (the default) | `locks/26_60.lock` |
+| 26.60.x | 1.26.60 | `26_60`, and the default | `--levilamina=26.60.14` (the default) | `locks/26_60.lock` |
 | 26.51.x | 1.26.51 | `26_51` | `--levilamina=26.51.7` | `locks/26_51.lock` |
 
 ## Layout and ownership
@@ -20,6 +20,7 @@ same name, and `--levilamina` picks the one being built:
 | `src/ui/`         | Rendering. `gfx/Painter` wraps the game UI renderer; `UiRoot` hosts `IUiLayer`s; `overlay/`, `recipe/`, `widgets/`. |
 | `src/input/`      | `InputRouter`: game input to BEI (mouse, keys, hotkeys, vanilla slot hover). |
 | `src/actions/`    | Recipe transfer and cheat-mode give.                                      |
+| `src/server/`     | Optional BDS entry point and transfer adapter. `--target_type=server` uses only these sources, the allocator and pure core; `game/ActionPackets.h` is shared with the 26.60 client. |
 | `src/app/`        | `Controller` (navigation, bookmarks, config, hover), `I18n`.               |
 | `src/mod/`        | Entry point. `BEI.cpp` is the only place that calls module `install()`s.   |
 | `assets/lang/<locale>/*.json` | Translation fragments, merged into `bin/BEI/lang/<locale>.json` at build time. Each feature owns its own fragment file; a duplicate key fails the build. |
@@ -43,7 +44,7 @@ New tools are on the persistent PATH but not in already-open shells. In a fresh 
 
 ```powershell
 Copy-Item locks/26_60.lock xmake-requires.lock                # the line you are building
-xmake f -a x64 -m release -p windows --target_type=client --levilamina=26.60.5 -y  # config is sticky
+xmake f -a x64 -m release -p windows --target_type=client --levilamina=26.60.14 -y  # config is sticky
 xmake -y                                                      # builds bin/BEI/{BEI.dll,manifest.json,lang/}
 xmake build -y bei-tests; xmake run bei-tests                 # unit tests (src/core only)
 pwsh tools/e2e/run.ps1 -Scenario smoke                        # real game, see tools/e2e/README.md

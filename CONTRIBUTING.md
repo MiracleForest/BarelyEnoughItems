@@ -39,17 +39,19 @@ BEI is compiled against one LeviLamina line at a time, chosen with `--levilamina
 
 | Line | Variant | Lock file | Configure with |
 | --- | --- | --- | --- |
-| LeviLamina 26.60.x (Minecraft 1.26.60) | `26_60` | `locks/26_60.lock` | `--levilamina=26.60.5` (the default) |
+| LeviLamina 26.60.x (Minecraft 1.26.60) | `26_60` | `locks/26_60.lock` | `--levilamina=26.60.14` (the default) |
 | LeviLamina 26.51.x (Minecraft 1.26.51) | `26_51` | `locks/26_51.lock` | `--levilamina=26.51.7` |
 
 ```powershell
 git config --global core.longpaths true
 Copy-Item locks/26_60.lock xmake-requires.lock
-xmake f -a x64 -m release -p windows --target_type=client --levilamina=26.60.5 -y  # add --vs=2026 for Visual Studio 18
+xmake f -a x64 -m release -p windows --target_type=client --levilamina=26.60.14 -y  # add --vs=2026 for Visual Studio 18
 xmake -y                                                                            # produces bin/BEI/
+xmake f -a x64 -m release -p windows --target_type=server --levilamina=26.60.14 -y
+xmake -y                                                                            # produces bin/BEIServer/
 ```
 
-Copy `bin/BEI/` into the game's `mods/` folder (LeviLauncher) to try it.
+Copy `bin/BEI/` into the game's `mods/` folder (LeviLauncher) to try it. For the optional remote path, copy `bin/BEIServer/` into BDS `mods/`. The 26.60 lock covers both sides. Use `--target_type=client` for 26.51; no server target exists on that line. See the [remote test checklist](tools/e2e/README.md#optional-bds-manual-checks).
 
 The build defines `BEI_LL_VERSION` as the line it is building for (`2651`, `2660`). Where a LeviLamina API differs between lines, guard both paths with it rather than dropping the older one, and keep the guard as small as possible:
 
@@ -73,7 +75,7 @@ any of them:
 3. `CHANGELOG.md` — a `## [<version>] - <date>` section, which becomes the release notes.
 
 Then tag the commit `v<version>` and push the tag. The workflow builds every line, runs the unit
-tests, packs one ZIP per line and creates the release; a version with a `-` in it, such as
+tests, packs one ZIP per supported side and line and creates the release; a version with a `-` in it, such as
 `0.2.0-beta.1`, is published as a prerelease.
 
 ### Tests

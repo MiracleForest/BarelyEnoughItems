@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Optional `BEIServer` for BDS 1.26.60: check recipes, container state, materials and `/give` permissions on the server and report action results to the client.
+
+### Changed
+
+- Both 1.26.60 builds now require LeviLamina 26.60.14 or later in that line for optional packet negotiation. The 1.26.51 client and servers without BEI retain the original behavior.
+
 ## [0.1.2] - 2026-11-21
 
 ### Fixed

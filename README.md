@@ -20,7 +20,7 @@ Never alt-tab to a wiki again. BEI puts every item in the game next to your inve
 
 ![Typing a search into the item list](docs/showcase/search.webp)
 
-BEI only runs on your game: it works in single-player and on any server, and the server does not need it.
+BEI works in single-player and on servers without any server installation. A matching Bedrock Dedicated Server (BDS) can optionally handle recipe transfers and cheat-mode requests.
 
 ## Install
 
@@ -28,7 +28,7 @@ You need Minecraft Bedrock Edition for Windows (x64) with LeviLamina, for exampl
 
 | Minecraft | LeviLamina | Variant | Download |
 | --- | --- | --- | --- |
-| 1.26.60 | 26.60.x | `26_60`, and the default | `bei-client-win-x64-ll26.60.zip` |
+| 1.26.60 | 26.60.14 or newer in 26.60.x | `26_60`, and the default | `bei-client-win-x64-ll26.60.zip` |
 | 1.26.51 | 26.51.x | `26_51` | `bei-client-win-x64-ll26.51.zip` |
 
 In LeviLauncher, install BEI from the **LeviMC Mods** page; it offers the variants above, and the default is the newest line.
@@ -40,6 +40,14 @@ lip install github.com/MiracleForest/BarelyEnoughItems#26_60
 ```
 
 Or download the ZIP for your line from the [latest release](https://github.com/MiracleForest/BarelyEnoughItems/releases/latest) and extract it into a `BEI` folder inside the game's `mods/` folder, so that `mods/BEI/manifest.json` exists.
+
+### Optional server installation
+
+On Windows x64 BDS 1.26.60 with LeviLamina 26.60.14 or later in that line, run the same lip command in the server installation, or extract `bei-server-win-x64-ll26.60.zip` into `mods/BEIServer/`. The manifest and `BEIServer.dll` go directly in that folder. Never install the client DLL on BDS. The server accepts players without BEI.
+
+BEI negotiates supported actions separately for each player. With a compatible server the `+` button asks BDS to fill the open crafting grid, furnace, blast furnace, smoker or smithing table using its own recipes and the player's actual items. It does not create the output. The server reports the result in chat. If a reply times out, check your inventory before trying again: BEI does not automatically repeat the action.
+
+Without a companion, with a different protocol version, in local worlds and on 1.26.51, BEI keeps using normal container actions and player commands. Display-only recipe examples without a server recipe also use the original path.
 
 ## How to use
 
@@ -75,7 +83,7 @@ The keys work over the item list, over your own inventory slots and inside the r
 
 ### Cheat mode
 
-If you may use commands (operator, or cheats enabled in the world), `Ctrl`-click the settings button next to the search bar. The button turns red, and clicking the list gives you items: left click a stack, right click or `Shift`-click one. In creative mode, clicking the list while holding an item deletes it.
+With commands enabled and permission to use `/give` (operator), `Ctrl`-click the settings button next to the search bar. The button turns red, and clicking the list gives you items: left click a stack, right click or `Shift`-click one. The optional server runs `/give @s` as the requesting player, never as the console. Creative mode alone is not enough. In creative mode, clicking the list while holding an item deletes it.
 
 ## Settings
 

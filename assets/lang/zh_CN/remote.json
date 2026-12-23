@@ -1,0 +1,9 @@
+{
+    "bei.remote.done": "操作完成",
+    "bei.remote.full": "物品栏空间不足",
+    "bei.remote.denied": "服务器拒绝了本次操作",
+    "bei.remote.stale": "请检查当前容器，并放下光标上的物品",
+    "bei.remote.busy": "请等待上一次操作完成",
+    "bei.remote.invalid": "服务器无法执行本次操作",
+    "bei.remote.timeout": "BEI：未收到服务器回复，请检查物品栏。"
+}
