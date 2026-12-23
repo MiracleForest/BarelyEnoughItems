@@ -1,5 +1,6 @@
 #include "actions/Actions.h"
 
+#include "actions/Remote.h"
 #include "actions/StationTransfer.h"
 #include "actions/TransferPlanner.h"
 #include "app/I18n.h"
@@ -325,6 +326,7 @@ void Actions::install() {
     CraftingTerminateHook::hook();
     ContainerScreenDtorHook::hook();
     station::install();
+    remote::install();
     // In cheat mode a click on a panel item while holding a stack deletes the stack (creative only;
     // in survival the click does nothing, so nothing is given or opened while an item is held).
     ui::ItemListPanel::cheatClickHook = [](ui::MouseButton button, bool down, float, float) {
@@ -346,6 +348,7 @@ void Actions::uninstall() {
 #ifdef BEI_DEV
     dev::uninstall();
 #endif
+    remote::uninstall();
     station::uninstall();
     ContainerScreenDtorHook::unhook();
     CraftingTerminateHook::unhook();
@@ -426,6 +429,7 @@ bool Actions::transfer(core::RecipeView const& recipe, bool maxSetsWanted) {
         return false;
     }
     int const gridSize = gridSizeOf(*mgr);
+    if (auto submitted = remote::transfer(*mgr, recipe, maxSetsWanted, gridSize)) return *submitted;
     auto      mapping  = mapToGrid(recipe, gridSize);
 
     // Clear the grid back into the inventory (vanilla "evacuate", predicted client-side).
@@ -490,6 +494,7 @@ bool Actions::give(core::ItemKey const& item, int count) {
     if (!canCheat() || !isValidItemId(item.id) || count <= 0) return false;
     int const amount = std::clamp(count, 1, 32767);
     int const aux    = item.isWildcard() || item.aux < 0 ? 0 : item.aux;
+    if (auto submitted = remote::give(item, amount, aux)) return *submitted;
     auto      cmd    = std::format("/give @s {} {} {}", item.id, amount, aux);
     log().debug("Actions: {}", cmd);
     return sendCommand(std::move(cmd));

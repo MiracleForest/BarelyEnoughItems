@@ -3,12 +3,19 @@
         version = "1.0"
     },
     ["windows|x64"] = {
-        ["bedrockdata v26.60.5-client.12#f56260b5"] = {
+        ["bedrockdata v26.60.5-client.22#f56260b5"] = {
             repo = {
-                commit = "1b333c2f7bcaed7e9641a5fb7daaaebdc68971f0",
+                commit = "0a80a1c7d628d993c4dbae85a94a6c1957265ab2",
                 url = "https://github.com/LiteLDev/xmake-repo.git"
             },
-            version = "v26.60.5-client.12"
+            version = "v26.60.5-client.22"
+        },
+        ["bedrockdata v26.60.6-server.21#f56260b5"] = {
+            repo = {
+                commit = "0a80a1c7d628d993c4dbae85a94a6c1957265ab2",
+                url = "https://github.com/LiteLDev/xmake-repo.git"
+            },
+            version = "v26.60.6-server.21"
         },
         ["cmake#f56260b5"] = {
             repo = {
@@ -96,12 +103,19 @@
             },
             version = "0.6.2"
         },
-        ["levilamina 26.60.5#dc67da7f"] = {
+        ["levilamina 26.60.14#dc67da7f"] = {
             repo = {
-                commit = "1b333c2f7bcaed7e9641a5fb7daaaebdc68971f0",
+                commit = "0a80a1c7d628d993c4dbae85a94a6c1957265ab2",
                 url = "https://github.com/LiteLDev/xmake-repo.git"
             },
-            version = "26.60.5"
+            version = "26.60.14"
+        },
+        ["levilamina 26.60.14#eab2af28"] = {
+            repo = {
+                commit = "0a80a1c7d628d993c4dbae85a94a6c1957265ab2",
+                url = "https://github.com/LiteLDev/xmake-repo.git"
+            },
+            version = "26.60.14"
         },
         ["magic_enum v0.9.7#f56260b5"] = {
             repo = {
@@ -151,7 +165,7 @@
         },
         ["prelink v0.8.8#f56260b5"] = {
             repo = {
-                commit = "1b333c2f7bcaed7e9641a5fb7daaaebdc68971f0",
+                commit = "d206a6308b7d301ca0bd81cf65564a921c051fb2",
                 url = "https://github.com/LiteLDev/xmake-repo.git"
             },
             version = "v0.8.8"

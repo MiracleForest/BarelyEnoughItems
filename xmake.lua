@@ -4,12 +4,11 @@ add_repositories("levimc-repo https://github.com/LiteLDev/xmake-repo.git")
 
 set_policy("package.requires_lock", true)
 
--- BEI is a client-only mod. The option exists because the levilamina package and
--- levibuildscript rules read it.
+-- The optional BDS build has a separate entry point and no client dependencies.
 option("target_type")
     set_default("client")
     set_showmenu(true)
-    set_values("client")
+    set_values("client", "server")
 option_end()
 
 option("tests")
@@ -21,12 +20,13 @@ option_end()
 -- The LeviLamina line this build targets. Each supported line is a lip variant
 -- (26_51, 26_60) with its own lock file in locks/; see CONTRIBUTING.md.
 option("levilamina")
-    set_default("26.60.5")
+    set_default("26.60.14")
     set_showmenu(true)
-    set_description("The LeviLamina version to build against, e.g. 26.60.5")
+    set_description("The LeviLamina version to build against, e.g. 26.60.14")
 option_end()
 
-local ll_version = get_config("levilamina") or "26.60.5"
+local ll_version = get_config("levilamina") or "26.60.14"
+local side = get_config("target_type") or "client"
 local ll_major, ll_minor = ll_version:match("^(%d+)%.(%d+)%.")
 if not ll_major then
     raise("--levilamina must be a major.minor.patch version, got " .. ll_version)
@@ -34,7 +34,13 @@ end
 -- 26.51 -> 2651, 26.60 -> 2660. Source guards read it as BEI_LL_VERSION.
 local ll_code = tonumber(ll_major) * 100 + tonumber(ll_minor)
 
-add_requires("levilamina " .. ll_version, {configs = {target_type = "client"}})
+if side == "server" and ll_code ~= 2660 then
+    raise("BEIServer supports only LeviLamina 26.60")
+end
+if ll_code == 2660 and tonumber(ll_version:match("^26%.60%.(%d+)")) < 14 then
+    raise("Optional packet negotiation requires LeviLamina 26.60.14 or later")
+end
+add_requires("levilamina " .. ll_version, {configs = {target_type = side}})
 add_requires("levibuildscript")
 add_requires("nlohmann_json v3.12.0")
 if has_config("tests") then
@@ -77,7 +83,7 @@ target("bei-core")
     add_files("src/core/**.cpp")
 
 -- The mod itself.
-target("BEI")
+target(side == "server" and "BEIServer" or "BEI")
     add_rules("@levibuildscript/linkrule")
     add_rules("@levibuildscript/modpacker")
     set_kind("shared")
@@ -89,8 +95,11 @@ target("BEI")
     add_deps("bei-core")
     add_packages("levilamina", "nlohmann_json")
     add_includedirs("src")
+if side == "server" then
+    add_files("src/server/**.cpp", "src/mod/MemoryOperators.cpp")
+else
     add_headerfiles("src/**.h")
-    add_files("src/**.cpp|core/**.cpp")
+    add_files("src/**.cpp|core/**.cpp|server/**.cpp")
     -- Merge per-unit language fragments (assets/lang/<locale>/*.json) into
     -- bin/BEI/lang/<locale>.json next to the mod.
     after_build(function (target)
@@ -110,6 +119,7 @@ target("BEI")
             json.savefile(path.join(outdir, path.filename(localedir) .. ".json"), merged)
         end
     end)
+end
 
 if has_config("tests") then
     target("bei-tests")
