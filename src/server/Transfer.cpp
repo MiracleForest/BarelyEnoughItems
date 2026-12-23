@@ -1,4 +1,5 @@
 #include "core/remote/Transfer.h"
+#include "core/model/ItemKey.h"
 
 #include "mc/deps/core/string/HashedString.h"
 #include "mc/deps/nbt/CompoundTag.h"
@@ -8,6 +9,7 @@
 #include "mc/world/containers/managers/models/ContainerManagerModel.h"
 #include "mc/world/containers/models/ContainerModel.h"
 #include "mc/world/item/Item.h"
+#include "mc/world/item/ItemInstance.h"
 #include "mc/world/item/ItemStack.h"
 #include "mc/world/item/crafting/Recipe.h"
 #include "mc/world/item/crafting/RecipeIngredient.h"
@@ -21,34 +23,65 @@ namespace {
 using Type = SharedTypes::Legacy::ContainerType;
 using Name = ContainerEnumName;
 struct Station {
-    Type             type;
-    std::string_view tag;
-    int              grid;
+    Type              type;
+    std::string_view  tag;
+    int               grid;
     std::vector<Name> slots;
 };
 
 std::optional<Station> station(Op op) {
     switch (op) {
-    case Op::Inventory: return Station{Type::Inventory, "crafting_table", 2, {Name::CraftingInputContainer}};
-    case Op::Table: return Station{Type::Workbench, "crafting_table", 3, {Name::CraftingInputContainer}};
-    case Op::Furnace: return Station{Type::Furnace, "furnace", 0, {Name::FurnaceIngredientContainer, Name::FurnaceFuelContainer}};
-    case Op::Blast: return Station{Type::BlastFurnace, "blast_furnace", 0, {Name::BlastFurnaceIngredientContainer, Name::FurnaceFuelContainer}};
-    case Op::Smoker: return Station{Type::Smoker, "smoker", 0, {Name::SmokerIngredientContainer, Name::FurnaceFuelContainer}};
+    case Op::Inventory:
+        return Station{Type::Inventory, "crafting_table", 2, {Name::CraftingInputContainer}};
+    case Op::Table:
+        return Station{Type::Workbench, "crafting_table", 3, {Name::CraftingInputContainer}};
+    case Op::Furnace:
+        return Station{
+            Type::Furnace,
+            "furnace",
+            0,
+            {Name::FurnaceIngredientContainer, Name::FurnaceFuelContainer}
+        };
+    case Op::Blast:
+        return Station{
+            Type::BlastFurnace,
+            "blast_furnace",
+            0,
+            {Name::BlastFurnaceIngredientContainer, Name::FurnaceFuelContainer}
+        };
+    case Op::Smoker:
+        return Station{
+            Type::Smoker,
+            "smoker",
+            0,
+            {Name::SmokerIngredientContainer, Name::FurnaceFuelContainer}
+        };
     case Op::Smithing:
-        return Station{Type::SmithingTable, "smithing_table", 0, {Name::SmithingTableTemplateContainer,
-                       Name::SmithingTableInputContainer, Name::SmithingTableMaterialContainer}};
-    default: return {};
+        return Station{
+            Type::SmithingTable,
+            "smithing_table",
+            0,
+            {Name::SmithingTableTemplateContainer,
+              Name::SmithingTableInputContainer,
+              Name::SmithingTableMaterialContainer}
+        };
+    default:
+        return {};
     }
 }
 
 Recipe const* resolve(Recipes& recipes, Station const& s, Message const& m) {
     auto const& tags = recipes.mRecipes.get();
-    auto tag = tags.find(HashedString{s.tag});
+    auto        tag  = tags.find(HashedString{s.tag});
     if (tag == tags.end()) return nullptr;
-    for (auto const& [key, recipe] : tag->second) {
-        if (!recipe || (key != m.id && recipe->mRecipeId.get() != m.id)) continue;
-        if (!m.value || Word(recipe->mRecipeNetId->mRawId) == m.value) return recipe.get();
-    }
+    auto const& byId = tag->second;
+    auto        it   = byId.find(m.id);
+    if (it != byId.end() && it->second && (!m.value || Word(it->second->mRecipeNetId->mRawId) == m.value))
+        return it->second.get();
+    for (auto const& entry : byId)
+        if (entry.second && entry.second->mRecipeId.get() == m.id
+            && (!m.value || Word(entry.second->mRecipeNetId->mRawId) == m.value))
+            return entry.second.get();
     return nullptr;
 }
 
@@ -91,14 +124,13 @@ bool same(ItemStack const& a, ItemStack const& b) {
     return a.mCount == b.mCount && a.sameItemAndAuxAndBlockData(b) && a.hasSameUserData(b);
 }
 
-Snapshot snapshot(std::vector<ItemStack> const& items, int size, Recipe const& recipe, Cells const& cells, Station const& s) {
+template <class Matches>
+Snapshot
+snapshot(std::vector<ItemStack> const& items, int size, std::vector<int> needs, bool furnace, Matches matches) {
     Snapshot before;
     before.inventory = size;
-    before.furnace = !s.grid && s.type != Type::SmithingTable;
-    for (auto* ing : cells) {
-        bool single = before.furnace || (s.grid && recipe.isShapeless());
-        before.needs.push_back(!ing ? 0 : single ? 1 : std::max(1, int(ing->mStackSize)));
-    }
+    before.furnace   = furnace;
+    before.needs     = std::move(needs);
     before.kinds.resize(items.size());
     before.slots.resize(items.size());
     for (int i = 0; i < static_cast<int>(items.size()); ++i) {
@@ -114,14 +146,14 @@ Snapshot snapshot(std::vector<ItemStack> const& items, int size, Recipe const& r
         }
         before.slots[i] = {k, item.mCount};
         if (k != i) continue;
-        auto& kind = before.kinds[k];
-        kind.limit = item.getMaxStackSize();
+        auto& kind  = before.kinds[k];
+        kind.limit  = item.getMaxStackSize();
         kind.locked = item.mUserData && item.mUserData->contains("minecraft:item_lock");
-        for (std::size_t n = 0; n < cells.size(); ++n)
-            if (cells[n] && recipe.itemValidForRecipe(*cells[n], item, nullptr)) kind.accepts |= 1u << n;
+        for (std::size_t n = 0; n < before.needs.size(); ++n)
+            if (before.needs[n] && matches(n, item)) kind.accepts |= 1u << n;
         if (before.furnace && FurnaceBlockActor::isItemAllowedInFuelSlot(1, item, item.mCount)) {
             auto const id = item.getTypeName();
-            kind.fuel = id == "minecraft:coal" || id == "minecraft:charcoal" ? 2 : 1;
+            kind.fuel     = id == "minecraft:coal" || id == "minecraft:charcoal" ? 2 : 1;
         }
     }
     return before;
@@ -129,26 +161,43 @@ Snapshot snapshot(std::vector<ItemStack> const& items, int size, Recipe const& r
 } // namespace
 
 Status transfer(ServerPlayer& player, Message const& m) {
-    auto s = station(static_cast<Op>(m.code));
+    auto s       = station(static_cast<Op>(m.code));
     auto manager = player.mContainerManager;
-    auto valid = [&] {
+    auto valid   = [&] {
         return s && manager && manager == player.mContainerManager && manager->getContainerType() == s->type
             && Word(manager->getContainerId()) == m.window && manager->isValid(5.0f)
             && player.mPlayerUIContainer->getItem(int(PlayerUISlot::CursorSelected)).isNull();
     };
     if (!valid()) return Status::Stale;
-    auto* recipe = resolve(player.getLevel().getRecipes(), *s, m);
-    if (!recipe) return Status::Invalid;
-    auto cells = layout(*recipe, *s);
-    if (cells.empty()) return Status::Invalid;
+    auto&                        recipes = player.getLevel().getRecipes();
+    auto*                        recipe  = resolve(recipes, *s, m);
+    bool const                   furnace = capability(static_cast<Op>(m.code)) == Smelt;
+    Cells                        cells;
+    std::vector<int>             needs;
+    std::optional<core::ItemKey> cacheKey;
+    if (recipe) {
+        cells = layout(*recipe, *s);
+        if (cells.empty()) return Status::Invalid;
+        bool single = furnace || (s->grid && recipe->isShapeless());
+        for (auto* ing : cells) needs.push_back(!ing ? 0 : single ? 1 : std::max(1, int(ing->mStackSize)));
+    } else {
+        // SmeltingProvider also exposes cache-only recipes. The key is just a filter:
+        // require an actual result for the precise station and real server stack below.
+        if (!furnace || m.value) return Status::Invalid;
+        auto prefix = "bei:" + std::string(s->tag) + "_cache/";
+        if (!m.id.starts_with(prefix)) return Status::Invalid;
+        cacheKey = core::ItemKey::parse(std::string_view(m.id).substr(prefix.size()));
+        if (!cacheKey) return Status::Invalid;
+        needs.push_back(1);
+    }
 
-    auto& inventory = player.getInventory();
-    int const size = inventory.getContainerSize();
+    auto&     inventory = player.getInventory();
+    int const size      = inventory.getContainerSize();
     if (size < 1 || size > 36) return Status::Stale;
     std::vector<std::pair<std::shared_ptr<ContainerModel>, int>> inputs;
     for (auto name : s->slots) {
         auto model = manager->_getContainer(name);
-        int n = s->grid ? s->grid * s->grid : 1;
+        int  n     = s->grid ? s->grid * s->grid : 1;
         if (!model || !model->isValid() || model->getContainerSize() != n) return Status::Stale;
         for (int i = 0; i < n; ++i) {
             if (model->isSlotDisabled(i)) return Status::Denied;
@@ -162,8 +211,12 @@ Status transfer(ServerPlayer& player, Message const& m) {
     };
     std::vector<ItemStack> original;
     for (int i = 0; i < size + static_cast<int>(inputs.size()); ++i) original.emplace_back(read(i));
-    auto before = snapshot(original, size, *recipe, cells, *s);
-    auto plan = planTransfer(before, m.aux != 0);
+    auto before = snapshot(original, size, std::move(needs), furnace, [&](std::size_t n, ItemStack const& item) {
+        if (recipe) return recipe->itemValidForRecipe(*cells[n], item, nullptr);
+        return cacheKey->matches({item.getTypeName(), item.mAuxValue})
+            && !recipes.getFurnaceRecipeResult(item, HashedString{s->tag}).isNull();
+    });
+    auto plan   = planTransfer(before, m.aux != 0);
     if (plan.status != Status::Done) return plan.status;
 
     // Copy the complete stack payload (including enchantments and damage), never the
@@ -171,15 +224,19 @@ Status transfer(ServerPlayer& player, Message const& m) {
     std::vector<ItemStack> result(original.size());
     for (std::size_t i = 0; i < original.size(); ++i) {
         auto [k, n] = plan.slots[i];
-        if (!n || before.slots[i] == plan.slots[i]) continue;
-        auto& dst = result[i];
+        if (before.slots[i] == plan.slots[i]) continue;
+        if (i < std::size_t(size) && inventory.isSlotDisabled(int(i))) return Status::Denied;
+        if (!n) continue;
+        auto& dst                        = result[i];
         static_cast<ItemStackBase&>(dst) = static_cast<ItemStackBase const&>(original[k]);
         dst.set(n);
         dst.serverInitNetId();
         if (dst.isNull() || dst.mCount != n) return Status::Invalid;
     }
     if (!valid()) return Status::Stale;
-    bool ok = commit(before, plan,
+    bool ok = commit(
+        before,
+        plan,
         [&](int i, bool after) { return same(read(i), after ? result[i] : original[i]); },
         [&](int i, bool after) {
             auto const& item = after ? result[i] : original[i];
@@ -188,7 +245,8 @@ Status transfer(ServerPlayer& player, Message const& m) {
                 auto& [model, slot] = inputs[i - size];
                 model->setItem(slot, item);
             }
-        });
+        }
+    );
     player.sendInventory(false);
     manager->broadcastChanges();
     player.refreshContainer(*manager);

@@ -8,30 +8,43 @@
 
 namespace bei::core::remote {
 
-using Word = std::uint32_t;
+using Word                    = std::uint32_t;
 inline constexpr Word VERSION = 1;
 enum Capability : Word { Craft = 1, Smelt = 2, Smith = 4, Give = 8, All = Craft | Smelt | Smith | Give };
 enum class Op : Word { Hello, Inventory, Table, Furnace, Blast, Smoker, Smithing, Give };
 enum class Status : Word { Ready, Done, Invalid, Missing, Full, Denied, Stale, Busy };
 
+// This is an authorization preflight, not a grant. The player-origin command must
+// still pass vanilla's checks. Never allow /give to drop overflow into the world.
+constexpr Status checkGive(bool commands, bool authorized, Word count, Word stackLimit, Word space) {
+    if (!commands || !authorized) return Status::Denied;
+    if (!count || count > stackLimit) return Status::Invalid;
+    return space >= count ? Status::Ready : Status::Full;
+}
+
 constexpr Word capability(Op op) {
     switch (op) {
     case Op::Inventory:
-    case Op::Table: return Craft;
+    case Op::Table:
+        return Craft;
     case Op::Furnace:
     case Op::Blast:
-    case Op::Smoker: return Smelt;
-    case Op::Smithing: return Smith;
-    case Op::Give: return Give;
-    default: return 0;
+    case Op::Smoker:
+        return Smelt;
+    case Op::Smithing:
+        return Smith;
+    case Op::Give:
+        return Give;
+    default:
+        return 0;
     }
 }
 
 // Fixed-width little-endian words followed by one bounded identifier. Requests never carry
 // stack data, slot numbers, ingredient lists, command text or a target player.
 struct Message {
-    Word        session{}, sequence{}, code{}, value{}, aux{}, window{};
-    std::string id;
+    Word                 session{}, sequence{}, code{}, value{}, aux{}, window{};
+    std::string          id;
     static constexpr int Header = 24, Limit = Header + 256;
 
     std::string encode() const {
@@ -58,10 +71,14 @@ struct Message {
         auto colon = id.find(':');
         return !window && value >= 1 && value <= 255 && aux < 32767 && colon != std::string::npos && colon != 0
             && colon + 1 < id.size() && id.rfind(':') == colon
-            && std::all_of(id.begin(), id.end(), [](char c) {
-                   return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
-                       || c == ':' || c == '_' || c == '.' || c == '-' || c == '/';
-               });
+            && std::all_of(
+                id.begin(),
+                id.end(),
+                [](char c) {
+                    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ':'
+                        || c == '_' || c == '.' || c == '-' || c == '/';
+                }
+            );
     }
 };
 
@@ -78,7 +95,8 @@ struct Ledger {
     }
     bool accept(Message const& m) {
         if (m.session != session || m.sequence <= last || !m.validAction()
-            || !(capabilities & capability(static_cast<Op>(m.code)))) return false;
+            || !(capabilities & capability(static_cast<Op>(m.code))))
+            return false;
         last = m.sequence;
         return true;
     }

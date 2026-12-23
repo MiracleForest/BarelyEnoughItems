@@ -5,15 +5,15 @@
 namespace bei::core::remote {
 namespace {
 void take(Stack& src, Stack& dst, int amount) {
-    dst = {src.kind, dst.count + amount};
+    dst        = {src.kind, dst.count + amount};
     src.count -= amount;
     if (!src.count) src = {};
 }
 
 Plan attempt(Snapshot const& s, int sets) {
-    int const cells = static_cast<int>(s.needs.size());
-    auto      left  = s.slots;
-    auto      out   = left;
+    int const        cells = static_cast<int>(s.needs.size());
+    auto             left  = s.slots;
+    auto             out   = left;
     std::vector<int> available(s.kinds.size());
     for (int i = 0; i < s.inventory + cells; ++i) {
         if (i >= s.inventory) out[i] = {};
@@ -77,7 +77,8 @@ Plan attempt(Snapshot const& s, int sets) {
 Plan planTransfer(Snapshot const& s, bool maximum) {
     if (s.inventory < 1 || s.inventory > 36 || s.needs.empty() || s.needs.size() > 9
         || s.slots.size() != s.inventory + s.needs.size() + s.furnace || (s.furnace && s.needs.size() != 1)
-        || std::none_of(s.needs.begin(), s.needs.end(), [](int n) { return n > 0; })) return {Status::Invalid};
+        || std::none_of(s.needs.begin(), s.needs.end(), [](int n) { return n > 0; }))
+        return {Status::Invalid};
     for (int n : s.needs)
         if (n < 0 || n > 64) return {Status::Invalid};
     for (int i = 0; i < static_cast<int>(s.slots.size()); ++i) {

@@ -22,9 +22,9 @@ namespace bei::actions::remote {
 using namespace core::remote;
 namespace {
 using Clock = std::chrono::steady_clock;
-ClientSession state;
-Word generation{};
-Clock::time_point deadline;
+ClientSession                       state;
+Word                                generation{};
+Clock::time_point                   deadline;
 std::vector<ll::event::ListenerPtr> listeners;
 
 void feedback(Status result) {
@@ -32,13 +32,27 @@ void feedback(Status result) {
     if (!player) return;
     std::string text;
     switch (result) {
-    case Status::Done: text = app::tr("bei.remote.done", "Done"); break;
-    case Status::Missing: text = app::tr("bei.actions.transfer.missing", "Missing items"); break;
-    case Status::Full: text = app::tr("bei.remote.full", "Not enough inventory space"); break;
-    case Status::Denied: text = app::tr("bei.remote.denied", "The server refused this action"); break;
-    case Status::Stale: text = app::tr("bei.remote.stale", "Check the open container and cursor"); break;
-    case Status::Busy: text = app::tr("bei.remote.busy", "Another action is in progress"); break;
-    default: text = app::tr("bei.remote.invalid", "The server could not apply this action"); break;
+    case Status::Done:
+        text = app::tr("bei.remote.done", "Done");
+        break;
+    case Status::Missing:
+        text = app::tr("bei.actions.transfer.missing", "Missing items");
+        break;
+    case Status::Full:
+        text = app::tr("bei.remote.full", "Not enough inventory space");
+        break;
+    case Status::Denied:
+        text = app::tr("bei.remote.denied", "The server refused this action");
+        break;
+    case Status::Stale:
+        text = app::tr("bei.remote.stale", "Check the open container and cursor");
+        break;
+    case Status::Busy:
+        text = app::tr("bei.remote.busy", "Another action is in progress");
+        break;
+    default:
+        text = app::tr("bei.remote.invalid", "The server could not apply this action");
+        break;
     }
     player->displayClientMessage("[BEI] " + text, std::nullopt);
 }
@@ -52,7 +66,10 @@ void tick() {
     if (state.pending) {
         state.pending = 0;
         if (auto* player = game::currentPlayer())
-            player->displayClientMessage(app::tr("bei.remote.timeout", "BEI: No reply. Check your inventory."), std::nullopt);
+            player->displayClientMessage(
+                app::tr("bei.remote.timeout", "BEI: No reply. Check your inventory."),
+                std::nullopt
+            );
     }
     if (state.capabilities || !available()) return;
     deadline = Clock::now() + std::chrono::seconds(3);
@@ -79,7 +96,10 @@ std::optional<bool> submit(Message m) {
 class ReplyHandler final : public ll::network::PacketHandlerBase<ReplyHandler, game::Reply> {
 public:
     void handlePacket(
-        NetworkIdentifier const&, NetEventCallback&, ll::network::PacketSide side, game::Reply const& reply
+        NetworkIdentifier const&,
+        NetEventCallback&,
+        ll::network::PacketSide side,
+        game::Reply const&      reply
     ) const {
         auto const& m = reply.message;
         if (side != ll::network::PacketSide::Client || !state.receive(m)) return;
@@ -95,7 +115,7 @@ void install() {
     auto& bus = ll::event::EventBus::getInstance();
     listeners.push_back(bus.emplaceListener<ll::event::ClientJoinLevelEvent>([](auto&) {
         if (!++generation) ++generation;
-        state = {generation};
+        state    = {generation};
         deadline = {};
     }));
     listeners.push_back(bus.emplaceListener<ll::event::ClientExitLevelEvent>([](auto&) { state = {}; }));
@@ -113,18 +133,29 @@ std::optional<bool> transfer(ContainerManagerController& mgr, core::RecipeView c
     if (!available() || !state.capabilities || recipe.id.empty() || recipe.id.size() > 256) return {};
     Op op;
     switch (stationFor(recipe.category)) {
-    case Station::Crafting: op = grid == 2 ? Op::Inventory : Op::Table; break;
-    case Station::Furnace: op = Op::Furnace; break;
-    case Station::BlastFurnace: op = Op::Blast; break;
-    case Station::Smoker: op = Op::Smoker; break;
-    case Station::SmithingTable: op = Op::Smithing; break;
-    default: return {};
+    case Station::Crafting:
+        op = grid == 2 ? Op::Inventory : Op::Table;
+        break;
+    case Station::Furnace:
+        op = Op::Furnace;
+        break;
+    case Station::BlastFurnace:
+        op = Op::Blast;
+        break;
+    case Station::Smoker:
+        op = Op::Smoker;
+        break;
+    case Station::SmithingTable:
+        op = Op::Smithing;
+        break;
+    default:
+        return {};
     }
-    // Synthetic examples and cached smelts have no corresponding registered recipe.
-    if (recipe.netId.empty() && recipe.id.starts_with("bei:")) return {};
+    // Synthetic crafting examples have no corresponding registered recipe.
+    if (recipe.netId.empty() && recipe.id.starts_with("bei:special/")) return {};
     Word net{};
     if (!recipe.netId.empty()) {
-        auto end = recipe.netId.data() + recipe.netId.size();
+        auto end    = recipe.netId.data() + recipe.netId.size();
         auto result = std::from_chars(recipe.netId.data(), end, net);
         if (result.ec != std::errc{} || result.ptr != end) return {};
     }
@@ -139,8 +170,8 @@ std::optional<bool> give(core::ItemKey const& item, int count, int aux) {
 } // namespace bei::actions::remote
 #else
 namespace bei::actions::remote {
-void install() {}
-void uninstall() {}
+void                install() {}
+void                uninstall() {}
 std::optional<bool> transfer(ContainerManagerController&, core::RecipeView const&, bool, int) { return {}; }
 std::optional<bool> give(core::ItemKey const&, int, int) { return {}; }
 } // namespace bei::actions::remote

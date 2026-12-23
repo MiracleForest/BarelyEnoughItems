@@ -44,15 +44,27 @@ bool commit(Snapshot const& before, Plan const& plan, Matches matches, Write wri
         if (before.slots[i] != plan.slots[i]) changed.push_back(i);
     }
     std::size_t attempted = 0;
-    for (int i : changed) {
-        if (!matches(i, false)) break;
-        ++attempted;
-        write(i, true);
-        if (!matches(i, true)) break;
+    try {
+        for (int i : changed) {
+            if (!matches(i, false)) break;
+            ++attempted;
+            write(i, true);
+            if (!matches(i, true)) break;
+        }
+        if (attempted == changed.size()
+            && std::all_of(changed.begin(), changed.end(), [&](int i) { return matches(i, true); }))
+            return true;
+    } catch (...) {
+        // A container listener can throw after changing its slot. Restore it too.
     }
-    if (attempted == changed.size()
-        && std::all_of(changed.begin(), changed.end(), [&](int i) { return matches(i, true); })) return true;
-    while (attempted) write(changed[--attempted], false);
+    while (attempted) {
+        int i = changed[--attempted];
+        try {
+            write(i, false);
+        } catch (...) {
+            // Continue restoring the other slots; the adapter resyncs on failure.
+        }
+    }
     return false;
 }
 } // namespace bei::core::remote

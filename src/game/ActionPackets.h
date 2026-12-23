@@ -15,7 +15,7 @@ public:
     static constexpr bool     Optional      = true;
     core::remote::Message     message;
 
-    void write(BinaryStream& out) const override { out.writeString(message.encode(), "action", ""); }
+    void                  write(BinaryStream& out) const override { out.writeString(message.encode(), "action", ""); }
     Bedrock::Result<void> read(ReadOnlyBinaryStream& in) override {
         auto data = in.getString(core::remote::Message::Limit);
         if (!data) return nonstd::make_unexpected(data.error());

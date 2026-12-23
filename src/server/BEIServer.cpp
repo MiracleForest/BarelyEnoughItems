@@ -14,6 +14,7 @@
 #include "mc/server/commands/CommandOutput.h"
 #include "mc/server/commands/PlayerCommandOrigin.h"
 #include "mc/world/actor/player/Inventory.h"
+#include "mc/world/item/Item.h"
 #include "mc/world/item/ItemStack.h"
 #include "mc/world/item/registry/ItemRegistryRef.h"
 #include "mc/world/level/Level.h"
@@ -29,28 +30,44 @@ Status transfer(ServerPlayer&, Message const&);
 namespace {
 using Clock = std::chrono::steady_clock;
 struct Connection {
-    Ledger ledger;
+    Ledger            ledger;
     Clock::time_point next;
 };
 std::unordered_map<std::int64_t, Connection> connections;
-bool enabled{};
+bool                                         enabled{};
 
 Status give(ServerPlayer& player, Message const& m) {
     auto& level = player.getLevel();
-    if (!level.hasCommandsEnabled() || player.getCommandPermissionLevel() < CommandPermissionLevel::GameDirectors)
-        return Status::Denied;
-    auto item = level.getItemRegistry().lookupByNameNoAlias(m.id);
+    auto  item  = level.getItemRegistry().lookupByNameNoAlias(std::string_view(m.id));
     if (!item.get()) return Status::Invalid;
     ItemStack stack;
     stack.reinit(*item.get(), 1, int(m.aux));
-    if (stack.isNull() || m.value > stack.getMaxStackSize()) return Status::Invalid;
+    if (stack.isNull()) return Status::Invalid;
+    auto&      inventory = player.getInventory();
+    Word const limit     = stack.getMaxStackSize();
+    Word       space     = 0;
+    for (int i = 0; i < inventory.getContainerSize() && space < m.value; ++i) {
+        if (inventory.isSlotDisabled(i)) continue;
+        auto const& dst = inventory.getItem(i);
+        if (dst.isNull()) space += limit;
+        else if (dst.mCount < limit && dst.isStackable(stack) && dst.hasSameUserData(stack))
+            space += limit - dst.mCount;
+    }
+    auto decision = checkGive(
+        level.hasCommandsEnabled(),
+        player.getCommandPermissionLevel() >= CommandPermissionLevel::GameDirectors,
+        m.value,
+        limit,
+        space
+    );
+    if (decision != Status::Ready) return decision;
     stack.set(int(m.value));
-    if (!player.getInventory().canAdd(stack)) return Status::Full;
+    if (!inventory.canAdd(stack)) return Status::Full;
     // Only a validated identifier and decimal numbers reach the parser. Keep the
     // player's actual permissions and the vanilla command's item handling.
     PlayerCommandOrigin origin(level, player.getOrCreateUniqueID());
-    auto command = std::format("give @s {} {} {}", m.id, m.value, m.aux);
-    auto output = ll::command::CommandRegistrar::getServerInstance().executeCommand(command, origin);
+    auto                command = std::format("give @s {} {} {}", m.id, m.value, m.aux);
+    auto                output  = ll::command::CommandRegistrar::getServerInstance().executeCommand(command, origin);
     return output.mSuccessCount ? Status::Done : Status::Denied;
 }
 } // namespace
@@ -58,16 +75,19 @@ Status give(ServerPlayer& player, Message const& m) {
 class ActionHandler final : public ll::network::PacketHandlerBase<ActionHandler, game::Request> {
 public:
     void handlePacket(
-        NetworkIdentifier const& source, NetEventCallback& callback, ll::network::PacketSide side, game::Request const& packet
+        NetworkIdentifier const& source,
+        NetEventCallback&        callback,
+        ll::network::PacketSide  side,
+        game::Request const&     packet
     ) const {
         if (!enabled || side != ll::network::PacketSide::Server) return;
         auto handler = ll::service::getServerNetworkHandler();
         if (!handler || static_cast<NetEventCallback*>(handler.as_ptr()) != &callback) return;
         auto* player = handler->$_getServerPlayer(source, packet.mSenderSubId);
         if (!player || !game::Reply::canSendTo(*player)) return;
-        auto const& m = packet.message;
-        auto& connection = connections[player->getOrCreateUniqueID().rawID];
-        auto& ledger = connection.ledger;
+        auto const& m          = packet.message;
+        auto&       connection = connections[player->getOrCreateUniqueID().rawID];
+        auto&       ledger     = connection.ledger;
         game::Reply reply;
         if (!m.sequence) {
             if (!ledger.hello(m)) return;
@@ -75,7 +95,7 @@ public:
         } else {
             if (!ledger.accept(m)) return;
             Status result = Status::Busy;
-            auto now = Clock::now();
+            auto   now    = Clock::now();
             if (now >= connection.next) {
                 connection.next = now + std::chrono::milliseconds(100);
                 if (!player->isAlive() || player->isSpectator()) result = Status::Denied;
@@ -94,8 +114,8 @@ public:
         return instance;
     }
     ll::mod::NativeMod& getSelf() const { return self; }
-    bool load() { return true; }
-    bool enable() {
+    bool                load() { return true; }
+    bool                enable() {
         auto& bus = ll::event::EventBus::getInstance();
         listeners.push_back(bus.emplaceListener<ll::event::PlayerDisconnectEvent>([](auto& e) {
             connections.erase(e.self().getOrCreateUniqueID().rawID);
@@ -111,8 +131,9 @@ public:
         connections.clear();
         return true;
     }
+
 private:
-    ll::mod::NativeMod& self = *ll::mod::NativeMod::current();
+    ll::mod::NativeMod&                 self = *ll::mod::NativeMod::current();
     std::vector<ll::event::ListenerPtr> listeners;
 };
 } // namespace bei::server
