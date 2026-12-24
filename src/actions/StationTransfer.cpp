@@ -1,5 +1,6 @@
 #include "actions/StationTransfer.h"
 
+#include "actions/Remote.h"
 #include "actions/TransferPlanner.h"
 #include "game/Game.h"
 #include "game/items/ItemCatalog.h"
@@ -356,6 +357,8 @@ bool transfer(core::RecipeView const& recipe, bool maxSetsWanted) {
         log().debug("Actions: transfer refused, an item is on the cursor");
         return false;
     }
+
+    if (auto submitted = remote::transfer(mgr, recipe, maxSetsWanted)) return *submitted;
 
     // Plan first, so nothing is touched when the transfer cannot happen. Items in the input
     // slots count as available: they are moved back to the inventory below.

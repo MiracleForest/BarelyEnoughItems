@@ -13,12 +13,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # One job per supported LeviLamina line; the lip variant has the same name.
           - variant: "26_60"
-            levilamina: 26.60.5
+            levilamina: 26.60.14
+            side: client
+            mod: BEI
+          - variant: "26_60"
+            levilamina: 26.60.14
+            side: server
+            mod: BEIServer
           - variant: "26_51"
             levilamina: 26.51.7
-    name: build (LeviLamina ${{ matrix.levilamina }})
+            side: client
+            mod: BEI
+    name: build (${{ matrix.side }}, LeviLamina ${{ matrix.levilamina }})
     steps:
       - uses: actions/checkout@v7
 
@@ -28,8 +35,9 @@ jobs:
         with:
           path: |
             ~/AppData/Local/.xmake
-          key: xmake-${{ matrix.variant }}-${{ hashFiles('xmake.lua', 'locks/*.lock') }}
+          key: xmake-${{ matrix.variant }}-${{ matrix.side }}-${{ hashFiles('xmake.lua', 'locks/*.lock') }}
           restore-keys: |
+            xmake-${{ matrix.variant }}-${{ matrix.side }}-
             xmake-${{ matrix.variant }}-
 
       - name: Setup LLVM
@@ -45,17 +53,26 @@ jobs:
 
       - run: xmake repo -u
 
-      - run: xmake f -a x64 -m release -p windows -v --target_type=client --levilamina=${{ matrix.levilamina }} -y
+      - run: xmake f -a x64 -m release -p windows -v --target_type=${{ matrix.side }} --levilamina=${{ matrix.levilamina }} -y
 
       - run: xmake -v -y
 
       - name: Unit tests
         run: |
           xmake build -y bei-tests
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           xmake run bei-tests
+
+      - name: Verify mod package
+        shell: pwsh
+        run: |
+          $dir = "bin/${{ matrix.mod }}"
+          $manifest = Get-Content "$dir/manifest.json" | ConvertFrom-Json
+          if ($manifest.name -ne '${{ matrix.mod }}' -or $manifest.platform -ne '${{ matrix.side }}' -or
+              !(Test-Path "$dir/${{ matrix.mod }}.dll")) { throw "Invalid $dir package" }
 
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ github.event.repository.name }}-${{ github.sha }}-client-win-x64-ll${{ matrix.variant }}
-          path: |
-            bin/BEI/
+          name: ${{ github.event.repository.name }}-${{ github.sha }}-${{ matrix.side }}-win-x64-ll${{ matrix.variant }}
+          path: bin/${{ matrix.mod }}/
+          if-no-files-found: error

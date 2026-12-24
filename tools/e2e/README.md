@@ -31,6 +31,15 @@ The harness only touches the games of its own instance, and moves other mods in 
 
 **Look at the screenshots** in `tools\e2e\out\<scenario>\` (e.g. with the Read tool). They are the evidence that a feature works.
 
+## Optional BDS manual checks
+
+The local harness above does not start BDS. Use a disposable remote world and two players for these checks. Record before/after slot counts and item data, the client log and screenshots.
+
+1. Join a 1.26.60 BDS with `BEIServer` as a BEI client and as an unmodified client. Both must join; only BEI logs `BEI companion: protocol 1`. Reconnect to a server without BEI, then to an incompatible packet version. Neither should log negotiation; the original `+` and `/give` paths should still work.
+2. On the matching server test one set and Shift-click in 2×2 inventory, workbench, furnace, smoker, blast furnace and smithing. Check the resulting recipe preview, take the output normally and reopen the container. Check fuel, named tools and enchantments. Before taking output, the total for each exact stack kind across inventory and station should be unchanged (pause smelting by removing fuel for this count check).
+3. Fill the inventory and leave an unrelated item in the grid. Test both a swap that frees a slot and a transfer that cannot fit. Remove an ingredient from a shared furnace using the second player. Close or break the station while sending a request. Rejections must leave all surviving items in place; no automatic vanilla retry.
+4. Try rapid repeated clicks and reconnect. Check that each accepted request number produces one result and no late result affects the new session. Test `/give` with commands off, a non-operator, and an operator with commands enabled, including a full inventory. Only the permitted request with space should grant items.
+
 ## Writing a scenario
 
 A scenario is a PowerShell file dot-sourced after the player is in the world, with `lib.ps1` loaded. Useful helpers:

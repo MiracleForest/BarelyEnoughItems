@@ -1,0 +1,9 @@
+{
+    "bei.remote.done": "Done",
+    "bei.remote.full": "Not enough inventory space",
+    "bei.remote.denied": "The server refused this action",
+    "bei.remote.stale": "Check the open container and cursor",
+    "bei.remote.busy": "Another action is in progress",
+    "bei.remote.invalid": "The server could not apply this action",
+    "bei.remote.timeout": "BEI: No reply. Check your inventory."
+}

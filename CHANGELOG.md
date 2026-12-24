@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-24
+
+### Added
+
+- Optional `BEIServer` for BDS 1.26.60 (`bei-server-win-x64-ll26.60.zip`). It checks recipes, the open container and available ingredients before moving items, runs `/give` with the requesting player's permissions and reports the result to the client.
+
+### Changed
+
+- Both 1.26.60 builds now require LeviLamina 26.60.14 or later in that line for optional packet negotiation. The 1.26.51 client and servers without BEI retain the original behavior.
+
 ## [0.1.2] - 2026-11-21
 
 ### Fixed
@@ -68,7 +78,8 @@ First release.
 - Support for **Minecraft 1.26.60** (LeviLamina 26.60.x) and **Minecraft 1.26.51** (LeviLamina 26.51.x), with one download per line: `bei-client-win-x64-ll26.60.zip` and `bei-client-win-x64-ll26.51.zip`.
 - A `lip.toml` package (needs [lip](https://github.com/LiteLDev/lip) 0.40.0 or later) with the variants `26_60` and `26_51`; the default variant is the newest line.
 
-[Unreleased]: https://github.com/MiracleForest/BarelyEnoughItems/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/MiracleForest/BarelyEnoughItems/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/MiracleForest/BarelyEnoughItems/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/MiracleForest/BarelyEnoughItems/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/MiracleForest/BarelyEnoughItems/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/MiracleForest/BarelyEnoughItems/releases/tag/v0.1.0
